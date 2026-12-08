@@ -1,0 +1,6 @@
+# Archivos temporales de sistema y Office
+~$*.docx
+*.tmp
+.DS_Store
+Thumbs.db
+node_modules/

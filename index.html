@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Lima Decide y TuRuta Viva: plataforma integral de decisión de movilidad y telemetría colaborativa en tiempo real para Lima y Callao.">
+  <title>Comparador Pre-Viaje | Lima Decide · TuRuta Viva</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Saltar al contenido principal</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🚌</div>
+        <div>
+          <h1 class="brand-title">Lima Decide · TuRuta Viva</h1>
+          <p class="brand-subtitle">Movilidad Inteligente y Telemetría Colaborativa para Lima y Callao (MVP Nube)</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="pill pill-cloud">☁️ PWA Lista en la Nube</span>
+        <span class="pill pill-sim">🧪 Datos de Piloto Identificados</span>
+      </div>
+    </div>
+
+    <nav class="main-nav" aria-label="Módulos de la plataforma">
+      <div class="tablist" role="tablist" aria-label="Secciones principales">
+        <button id="tab-decide" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-decide">
+          🧭 Comparador Pre-Viaje (Lima Decide)
+        </button>
+        <button id="tab-live" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-live" tabindex="-1">
+          📡 Monitor en Vivo (TuRuta Viva)
+        </button>
+        <button id="tab-registry" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-registry" tabindex="-1">
+          📝 Registro Voluntario y Evaluación IA
+        </button>
+        <button id="tab-docs" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-docs" tabindex="-1">
+          📊 Diagnóstico y Arquitectura
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Regiones live centralizadas (Modern Web Guidance) -->
+  <div id="live-polite" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+  <div id="live-assertive" class="visually-hidden" role="alert" aria-atomic="true"></div>
+
+  <main id="main-content" tabindex="-1">
+    <!-- ======================================================================
+         PANEL 1: LIMA DECIDE — COMPARADOR PRE-VIAJE (RF01 - RF10)
+         ====================================================================== -->
+    <section id="panel-decide" class="tab-panel" role="tabpanel" aria-labelledby="tab-decide">
+      <div class="page-intro">
+        <h2>Comparador Pre-Viaje: Decide cómo y cuándo salir</h2>
+        <p>
+          Compara alternativas puerta a puerta considerando duración, costo, caminata e incertidumbre antes de salir.
+          Sin crear cuenta (RF02): el sistema explica la recomendación y tú eliges la opción final.
+        </p>
+      </div>
+
+      <div class="preset-bar" aria-label="Escenarios rápidos de prueba del Informe 3">
+        <button type="button" class="preset-btn" data-preset="ref">🧪 Caso de prueba SENATI (S/ 6)</button>
+        <button type="button" class="preset-btn" data-preset="budget2">💸 Presupuesto S/ 2 (sin viables)</button>
+        <button type="button" class="preset-btn" data-preset="out">🗺️ Jesús María → Miraflores (fuera cobertura)</button>
+        <button type="button" class="preset-btn" data-preset="driver">🚗 Perfil Conductor Particular (Opción D)</button>
+        <button type="button" class="preset-btn" data-preset="sjl">⏱️ SJL → San Isidro (hora punta)</button>
+        <button type="button" class="preset-btn" data-preset="invalid-window">⚠️ Ventana invertida (HTTP 422)</button>
+      </div>
+
+      <div class="grid-2">
+        <!-- Formulario de consulta -->
+        <div class="card">
+          <div class="card-header">
+            <h3 id="decide-form-heading" class="card-title">1. Definir viaje y restricciones</h3>
+            <span class="badge badge-neutral">Sin cuenta</span>
+          </div>
+
+          <form id="decide-form" aria-labelledby="decide-form-heading" novalidate>
+            <fieldset>
+              <legend>Perfil del viajero (RF09)</legend>
+              <div class="choice-group">
+                <span class="choice-item">
+                  <input type="radio" id="profile-pasajero" name="profile" value="pasajero" checked>
+                  <label for="profile-pasajero">Pasajero</label>
+                </span>
+                <span class="choice-item">
+                  <input type="radio" id="profile-conductor" name="profile" value="conductor">
+                  <label for="profile-conductor">Conductor particular</label>
+                </span>
+              </div>
+            </fieldset>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="origin">Distrito de origen <span aria-hidden="true">*</span></label>
+                <select id="origin" name="origin" required></select>
+              </div>
+              <div class="form-group">
+                <label for="destination">Distrito de destino <span aria-hidden="true">*</span></label>
+                <select id="destination" name="destination" required></select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="travel-date">Fecha de viaje</label>
+                <input type="date" id="travel-date" name="travelDate" value="2026-11-24" required>
+              </div>
+              <div class="form-group">
+                <label for="desired-arrival">Llegada deseada <span aria-hidden="true">*</span></label>
+                <input type="time" id="desired-arrival" name="desiredArrival" value="08:30" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="departure-start">Salida mínima <span aria-hidden="true">*</span></label>
+                <input type="time" id="departure-start" name="departureStart" value="07:00" required>
+              </div>
+              <div class="form-group">
+                <label for="departure-end">Salida máxima <span aria-hidden="true">*</span></label>
+                <input type="time" id="departure-end" name="departureEnd" value="07:30" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="max-budget">Presupuesto máximo (S/) <span aria-hidden="true">*</span></label>
+                <span id="budget-hint" class="hint">En soles peruanos (ej. 6.00)</span>
+                <input type="number" id="max-budget" name="maxBudget" min="0" max="200" step="0.5" value="6" aria-describedby="budget-hint" required>
+              </div>
+              <div class="form-group">
+                <label for="max-walk">Caminata máxima (m) <span aria-hidden="true">*</span></label>
+                <span id="walk-hint" class="hint">Distancia total a pie (ej. 2000)</span>
+                <input type="number" id="max-walk" name="maxWalkMeters" min="0" max="10000" step="50" value="2000" aria-describedby="walk-hint" required>
+              </div>
+            </div>
+
+            <fieldset>
+              <legend>Modos de transporte permitidos (RF06)</legend>
+              <div class="choice-group" id="modes-fieldset">
+                <span class="choice-item">
+                  <input type="checkbox" id="mode-bus" name="allowedModes" value="bus" checked>
+                  <label for="mode-bus">🚌 Bus / Corredor</label>
+                </span>
+                <span class="choice-item">
+                  <input type="checkbox" id="mode-taxi" name="allowedModes" value="taxi" checked>
+                  <label for="mode-taxi">🚕 Taxi / Colectivo</label>
+                </span>
+                <span class="choice-item">
+                  <input type="checkbox" id="mode-auto" name="allowedModes" value="auto">
+                  <label for="mode-auto">🚗 Auto particular</label>
+                </span>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend>Fuente externa opcional y resiliencia (RF10 / RNF05)</legend>
+              <div class="choice-group">
+                <span class="choice-item">
+                  <input type="checkbox" id="use-external" name="useExternalSource">
+                  <label for="use-external">Consultar fuente externa opcional</label>
+                </span>
+                <span class="choice-item">
+                  <input type="checkbox" id="sim-timeout" name="simulateExternalTimeout">
+                  <label for="sim-timeout">Simular caída externa (&gt;15 s → respaldo local)</label>
+                </span>
+              </div>
+            </fieldset>
+
+            <div id="decide-form-errors" class="banner banner-err" hidden tabindex="-1"></div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary" style="flex: 1;">Comparar alternativas</button>
+              <button type="button" id="btn-reset-decide" class="btn btn-secondary">Restablecer</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Resultados de comparación -->
+        <div id="decide-results" aria-live="polite">
+          <!-- Renderizado dinámicamente por app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         PANEL 2: TURUTA VIVA — MONITOR EN VIVO Y TELEMETRÍA (RF01 - RF09)
+         ====================================================================== -->
+    <section id="panel-live" class="tab-panel" role="tabpanel" aria-labelledby="tab-live" hidden>
+      <div class="page-intro">
+        <h2>TuRuta Viva: Telemetría Colaborativa y Mapa en Tiempo Real</h2>
+        <p>
+          Monitoreo geoespacial ligero sobre OpenStreetMap + Supabase Realtime (PostGIS). Cambia entre las vistas de
+          <strong>Pasajero</strong>, <strong>Cabina de Conductor</strong> (manos libres con voz) y <strong>Alertas para Taxistas/Particulares</strong>.
+        </p>
+      </div>
+
+      <div class="live-toolbar">
+        <div class="role-switcher" role="group" aria-label="Modo de vista en TuRuta Viva">
+          <button type="button" class="role-btn" data-live-role="pasajero" aria-pressed="true">🧍 Pasajero (Espera / A Bordo)</button>
+          <button type="button" class="role-btn" data-live-role="conductor" aria-pressed="false">🚌 Cabina Conductor (Manos Libres)</button>
+          <button type="button" class="role-btn" data-live-role="particular" aria-pressed="false">🚗 Automovilista / Taxi</button>
+        </div>
+
+        <div class="btn-row">
+          <label for="corridor-select" class="visually-hidden">Seleccionar corredor piloto</label>
+          <select id="corridor-select" aria-label="Corredor piloto" style="width:auto; min-width: 260px;">
+            <option value="eo-20">Ruta EO-20 · La 50 (Alfonso Ugarte / Brasil)</option>
+            <option value="io-07">Ruta IO-07 · Evitamiento / Javier Prado</option>
+          </select>
+          <button type="button" id="btn-open-qr" class="btn btn-outline btn-sm">📱 Código QR Paradero</button>
+        </div>
+      </div>
+
+      <div id="proximity-banner" class="banner banner-ok" hidden></div>
+
+      <div class="live-layout">
+        <!-- Mapa Leaflet -->
+        <div class="card map-card">
+          <div class="map-header">
+            <div>
+              <strong id="map-corridor-title">Ruta EO-20 · La 50</strong>
+              <span id="map-telemetry-counter" style="font-size:0.78rem; color:#cbd5e1; margin-inline-start:0.5rem;"></span>
+            </div>
+            <span id="ws-status" class="ws-status">Inicializando mapa...</span>
+          </div>
+
+          <div id="turuta-map" role="region" aria-label="Mapa interactivo en tiempo real de unidades de transporte en Lima"></div>
+
+          <div class="map-controls">
+            <button type="button" id="btn-step-sim" class="btn btn-primary btn-sm">▶ Simular Avance (+PostGIS)</button>
+            <button type="button" id="btn-toggle-autosim" class="btn btn-secondary btn-sm">⏸ Pausar Auto-Simulación</button>
+            <button type="button" id="btn-center-bus" class="btn btn-secondary btn-sm">🎯 Centrar en Bus</button>
+            <button type="button" id="btn-map-match" class="btn btn-outline btn-sm">📍 Probar Map Matching GPS</button>
+          </div>
+        </div>
+
+        <!-- Panel lateral dinámico según actor -->
+        <div>
+          <!-- Vista 2A: Pasajero -->
+          <div id="live-role-pasajero">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">⏱️ Próxima unidad en tu paradero (RF03 / RF05)</h3>
+                <span class="badge badge-ok" id="eta-live-badge">En ruta</span>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="stop-select">Paradero seleccionado</label>
+                  <select id="stop-select"></select>
+                </div>
+                <div class="form-group">
+                  <label for="proximity-min">Alertarme al faltar (min)</label>
+                  <input type="number" id="proximity-min" min="1" max="15" value="3">
+                </div>
+              </div>
+
+              <div id="passenger-eta-panel" class="banner banner-info"></div>
+
+              <div id="map-match-status" class="hint" style="margin-block-start:0.5rem;">
+                Sesión anónima temporal (RNF05): sin nombres ni teléfonos guardados.
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">👥 Reporte de Aforo en 1 Toque (RF04)</h3>
+                <span id="current-occupancy-badge" class="badge badge-warn">AMARILLO</span>
+              </div>
+              <p class="hint" style="margin-block-start:0;">
+                ¿Vas a bordo de la unidad? Indica la ocupación actual para ayudar a quienes esperan en los próximos paraderos:
+              </p>
+              <div class="aforo-grid">
+                <button type="button" class="aforo-btn aforo-verde" data-aforo="VERDE">
+                  <span>🟢 VERDE</span>
+                  <small>Asientos libres</small>
+                </button>
+                <button type="button" class="aforo-btn aforo-amarillo" data-aforo="AMARILLO">
+                  <span>🟡 AMARILLO</span>
+                  <small>De pie</small>
+                </button>
+                <button type="button" class="aforo-btn aforo-rojo" data-aforo="ROJO">
+                  <span>🔴 ROJO</span>
+                  <small>Unidad llena</small>
+                </button>
+              </div>
+              <p id="aforo-feedback" class="hint" style="margin-block:0.65rem 0 0;"></p>
+            </div>
+          </div>
+
+          <!-- Vista 2B: Conductor Transporte Público (Cabina de Alto Contraste) -->
+          <div id="live-role-conductor" hidden>
+            <div class="cockpit-card">
+              <div class="card-header">
+                <h3>🚌 Cabina Anti-Trencito (RF06 · RNF06)</h3>
+                <span class="badge badge-neutral">Alto Contraste</span>
+              </div>
+
+              <div id="headway-status-bar" class="cockpit-status-bar ok">
+                Calculando intervalos de flota...
+              </div>
+
+              <div class="cockpit-headway">
+                <div class="cockpit-gauge">
+                  <div style="font-size:0.78rem; color:#94a3b8;">UNIDAD DELANTERA</div>
+                  <div id="headway-ahead-val" class="cockpit-big">-- min</div>
+                  <div id="headway-ahead-dist" style="font-size:0.82rem; color:#cbd5e1;">-- m</div>
+                </div>
+                <div class="cockpit-gauge">
+                  <div style="font-size:0.78rem; color:#94a3b8;">UNIDAD TRASERA</div>
+                  <div id="headway-behind-val" class="cockpit-big">-- min</div>
+                  <div id="headway-behind-dist" style="font-size:0.82rem; color:#cbd5e1;">-- m</div>
+                </div>
+              </div>
+
+              <button type="button" id="btn-speak-cockpit" class="cockpit-btn">
+                🔊 Leer Alerta e Intervalos por Voz (TTS)
+              </button>
+
+              <div class="choice-item" style="margin-block-start:0.75rem; color:#e2e8f0;">
+                <input type="checkbox" id="toggle-auto-tts">
+                <label for="toggle-auto-tts" style="color:#e2e8f0;">Activar alertas automáticas de voz si hay riesgo de trencito</label>
+              </div>
+
+              <h4 style="margin-block:1rem 0.25rem;">📍 Demanda en los próximos paraderos (RF08)</h4>
+              <ul id="upcoming-demand-list" class="demand-list"></ul>
+            </div>
+          </div>
+
+          <!-- Vista 2C: Conductor Particular / Taxista -->
+          <div id="live-role-particular" hidden>
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">🚧 Alertas de Paraderos Colapsados (RF09)</h3>
+                <span class="badge badge-err">Detección Activa</span>
+              </div>
+              <p class="hint" style="margin-block-start:0;">
+                Identificación temprana de acumulación de buses y combis en doble/triple fila para cambiar al carril izquierdo o tomar vías alternas.
+              </p>
+              <div id="congestion-alerts-list"></div>
+              <div class="btn-row" style="margin-block-start:0.75rem;">
+                <button type="button" id="btn-speak-traffic" class="btn btn-outline btn-sm">🔊 Anunciar alerta vial por voz</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         PANEL 3: REGISTRO VOLUNTARIO Y EVALUACIÓN IA (RF11 - RF16)
+         ====================================================================== -->
+    <section id="panel-registry" class="tab-panel" role="tabpanel" aria-labelledby="tab-registry" hidden>
+      <div class="page-intro">
+        <h2>Registro Voluntario Post-Viaje y Evaluación del Predictor</h2>
+        <p>
+          Ayuda a validar las estimaciones del piloto registrando tu salida y llegada reales con consentimiento explícito,
+          código seudónimo, protección por idempotencia (RF12) y derecho a retirar tus datos en cualquier momento (RF14).
+        </p>
+      </div>
+
+      <div class="grid-equal">
+        <!-- Formulario de registro voluntario -->
+        <div class="card">
+          <div class="card-header">
+            <h3 id="registry-form-heading" class="card-title">Registrar viaje real (RF11–RF13)</h3>
+            <span class="badge badge-neutral">Opcional · Sin consulta previa</span>
+          </div>
+
+          <div class="banner banner-info" style="font-size:0.84rem;">
+            <strong>Aviso de finalidad y conservación (v1.0):</strong> Los horarios y trayectos pueden ser reidentificables;
+            por ello se tratan con cuidado de privacidad. No recolectamos tu nombre, teléfono ni GPS continuo. Puedes retirar
+            tus registros en cualquier momento desde esta pantalla.
+          </div>
+
+          <form id="registry-form" aria-labelledby="registry-form-heading" novalidate>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reg-origin">Origen</label>
+                <select id="reg-origin" name="origin" required></select>
+              </div>
+              <div class="form-group">
+                <label for="reg-destination">Destino</label>
+                <select id="reg-destination" name="destination" required></select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reg-alt-name">Alternativa o ruta realizada</label>
+                <input type="text" id="reg-alt-name" name="alternativeName" value="Opción A — Bus Av. Salaverry" required>
+              </div>
+              <div class="form-group">
+                <label for="reg-mode">Modo usado</label>
+                <select id="reg-mode" name="mode">
+                  <option value="bus">Bus tradicional / Corredor</option>
+                  <option value="taxi">Taxi / Colectivo / App</option>
+                  <option value="auto">Auto particular</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reg-departure">Salida real <span aria-hidden="true">*</span></label>
+                <input type="time" id="reg-departure" name="realDeparture" value="07:20" required>
+              </div>
+              <div class="form-group">
+                <label for="reg-arrival">Llegada real <span aria-hidden="true">*</span></label>
+                <input type="time" id="reg-arrival" name="realArrival" value="08:22" required>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="reg-cost">Costo real (S/)</label>
+                <input type="number" id="reg-cost" name="realCostSoles" min="0" step="0.5" value="4.0">
+              </div>
+              <div class="form-group">
+                <label for="reg-pseudonym">Código seudónimo <span aria-hidden="true">*</span></label>
+                <input type="text" id="reg-pseudonym" name="pseudonymCode" value="LIM-2026-A" autocorrect="off" autocapitalize="none" spellcheck="false" required>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="reg-idempotency">Clave de idempotencia (RF12)</label>
+              <span id="idemp-hint" class="hint">Si reenvías la misma clave por fallo de red, no se duplicará el registro.</span>
+              <div style="display:flex; gap:0.5rem;">
+                <input type="text" id="reg-idempotency" name="idempotencyKey" aria-describedby="idemp-hint" autocorrect="off" spellcheck="false" required>
+                <button type="button" id="btn-new-idemp" class="btn btn-secondary btn-sm">Nueva clave</button>
+              </div>
+            </div>
+
+            <div class="choice-item" style="margin-block-end:1rem;">
+              <input type="checkbox" id="reg-consent" name="consentAccepted" required>
+              <label for="reg-consent">Doy mi consentimiento explícito para registrar este viaje con fines académicos del piloto.</label>
+            </div>
+
+            <div id="registry-feedback" hidden></div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">Guardar observación</button>
+              <button type="button" id="btn-test-retry" class="btn btn-outline">Probar reintento idempotente</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Panel de evaluación del predictor y registros guardados -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">🤖 Evaluación: Línea Base vs Predictor IA (RF16)</h3>
+              <span id="active-estimator-badge" class="badge badge-warn">Línea Base Activa</span>
+            </div>
+            <div id="ai-evaluation-panel"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">🗂️ Tus observaciones guardadas (RF14)</h3>
+              <button type="button" id="btn-open-withdraw" class="btn btn-danger btn-sm">Retirar mis registros</button>
+            </div>
+            <div id="registry-table-container"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         PANEL 4: DIAGNÓSTICO DEL PROBLEMA Y ARQUITECTURA
+         ====================================================================== -->
+    <section id="panel-docs" class="tab-panel" role="tabpanel" aria-labelledby="tab-docs" hidden>
+      <div class="page-intro">
+        <h2>Diagnóstico del Transporte en Lima y Arquitectura de la Solución</h2>
+        <p>
+          Síntesis integrada de toda la documentación del proyecto: problemática estructural de Lima y Callao,
+          arquitectura en capas de <strong>Lima Decide</strong> y modelo geoespacial PostGIS de <strong>TuRuta Viva</strong>.
+        </p>
+      </div>
+
+      <div class="grid-4" style="margin-block-end:1.25rem;">
+        <div class="kpi-card">
+          <div class="kpi-number">150 – 190 h</div>
+          <div class="kpi-label">Horas perdidas al año por limeño varado en tráfico (6 a 8 días completos).</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-number">1.5 – 2.5 h</div>
+          <div class="kpi-label">Duración habitual por tramo de solo 15–20 km (ej. SJL → San Isidro).</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-number">+40 – 50 %</div>
+          <div class="kpi-label">Sobrecosto de combustible por conducción stop-and-go y anarquía vial.</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-number">&gt; 70 %</div>
+          <div class="kpi-label">Espacio vial ocupado por autos particulares y taxis para una minoría de viajes.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title" style="margin-block-end:0.75rem;">Impacto comparado: Pasajero vs Conductor</h3>
+        <div class="table-wrap">
+          <table>
+            <caption>Dimensiones de la crisis de movilidad en Lima Metropolitana y Callao</caption>
+            <thead>
+              <tr>
+                <th scope="col">Factor</th>
+                <th scope="col">Perspectiva del Pasajero</th>
+                <th scope="col">Perspectiva del Conductor</th>
+                <th scope="col">Cómo responde el MVP</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Tiempo de viaje</th>
+                <td>Frecuencias irregulares, colas de 30–45 min e incertidumbre total.</td>
+                <td>Intersecciones bloqueadas y "guerra del centavo".</td>
+                <td>Comparador puerta a puerta con rangos 80 % + ETA dinámico y control anti-trencito.</td>
+              </tr>
+              <tr>
+                <th scope="row">Gasto económico</th>
+                <td>2 a 3 pasajes sin tarifa integrada y tarifas dinámicas abusivas.</td>
+                <td>Desgaste mecánico acelerado y +40–50 % de combustible.</td>
+                <td>Filtro explícito por presupuesto máximo + menor frenado brusco en cabina.</td>
+              </tr>
+              <tr>
+                <th scope="row">Seguridad vial</th>
+                <td>Abordajes en 2.ª/3.ª fila y vulnerabilidad ante carteristas/bujieros.</td>
+                <td>Maniobras agresivas y distracciones al volante.</td>
+                <td>Cabina de alto contraste con voz manos libres (TTS) + alertas de paraderos colapsados.</td>
+              </tr>
+              <tr>
+                <th scope="row">Salud mental</th>
+                <td>Cansancio crónico y privación de sueño (salidas a las 5:00 a. m.).</td>
+                <td>Estrés de combate, hipertensión y síndrome de road rage.</td>
+                <td>Reducción de incertidumbre y decisión informada antes y durante el trayecto.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-equal" style="margin-block-start:1rem;">
+        <div class="card">
+          <h3 class="card-title">🏗️ Arquitectura Lima Decide (5 módulos · 8 entidades)</h3>
+          <ul>
+            <li><strong>Presentación Web (PWA):</strong> Responsiva, operable por teclado, sin cuenta obligatoria.</li>
+            <li><strong>Motor Inteligente (4 etapas):</strong> Validación/Cobertura → Estimación con procedencia → Filtro estricto → Ordenamiento explicable.</li>
+            <li><strong>IA Comprobada, no supuesta:</strong> El predictor solo reemplaza a la Línea Base si reduce el MAE ≥ 10 % sobre datos posteriores independientes.</li>
+            <li><strong>Entidades:</strong> <code>Consulta</code>, <code>ModoTransporte</code>, <code>Alternativa</code>, <code>Componente</code>, <code>Estimacion</code>, <code>FuenteDatos</code>, <code>Participante</code>, <code>Registro</code>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 class="card-title">🗺️ Modelo Geoespacial TuRuta Viva (PostgreSQL + PostGIS)</h3>
+          <ul>
+            <li><strong>Geometrías Geodésicas:</strong> <code>GEOGRAPHY(Point, 4326)</code> y <code>GEOGRAPHY(LineString, 4326)</code> para cálculos reales en metros (<code>ST_DWithin</code>).</li>
+            <li><strong>Alto Rendimiento:</strong> <code>BIGSERIAL</code> e índice compuesto <code>(viaje_id, fecha_captura DESC)</code> en <code>telemetria_bruta</code> + índices <code>GIST</code>.</li>
+            <li><strong>10 Tablas:</strong> <code>empresa_transporte</code>, <code>ruta</code>, <code>traza_ruta</code>, <code>paradero</code>, <code>paraderos_por_ruta</code>, <code>unidad_vehiculo</code>, <code>viaje_activo</code>, <code>telemetria_bruta</code>, <code>reporte_aforo_crowd</code>, <code>alerta_congestion</code>.</li>
+            <li><a href="./sql/schema_turuta_viva.sql" download>⬇ Descargar script DDL SQL PostGIS completo</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <div>
+        <strong>Lima Decide · TuRuta Viva</strong> — Producto Mínimo Viable (MVP) · Ingeniería de Software / Transporte Lima Metropolitana.
+      </div>
+      <div>
+        Despliegue 100 % en la nube (GitHub Pages + Leaflet/OSM + Supabase Realtime).
+      </div>
+    </div>
+  </footer>
+
+  <!-- Native Modal Dialog 1: Código QR de Paradero (RNF03) -->
+  <dialog id="dialog-qr" closedby="any" aria-labelledby="dialog-qr-title">
+    <div class="dialog-inner">
+      <h1 id="dialog-qr-title">Acceso rápido por Código QR en Paradero</h1>
+      <p class="hint">
+        Escanea este código desde cualquier celular para abrir <strong>TuRuta Viva</strong> directamente en el navegador sin instalar apps pesadas (&lt; 5 MB, costo S/ 0).
+      </p>
+      <div class="qr-box">
+        <img id="qr-image" alt="Código QR de acceso al paradero seleccionado en TuRuta Viva" width="210" height="210">
+        <strong id="qr-stop-label">Paradero Alfonso Ugarte / Brasil</strong>
+        <code id="qr-url-preview" style="font-size:0.75rem; word-break:break-all;"></code>
+      </div>
+      <form method="dialog" class="dialog-actions">
+        <button value="close" class="btn btn-primary" autofocus>Cerrar</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog 2: Confirmación de Retiro de Registros (RF14) -->
+  <dialog id="dialog-withdraw" closedby="closerequest" aria-labelledby="dialog-withdraw-title">
+    <div class="dialog-inner">
+      <h1 id="dialog-withdraw-title">Retirar tus registros voluntarios</h1>
+      <p>
+        Al confirmar, se eliminarán permanentemente todas las observaciones asociadas al código seudónimo
+        <strong id="withdraw-code-preview"></strong> de este dispositivo y quedarán excluidas de futuras evaluaciones.
+      </p>
+      <form method="dialog" class="dialog-actions">
+        <button value="cancel" class="btn btn-secondary" autofocus>Cancelar</button>
+        <button value="confirm" class="btn btn-danger">Sí, retirar registros</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

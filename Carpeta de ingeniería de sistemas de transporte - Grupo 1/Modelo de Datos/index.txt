@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TuRuta Viva - Monitor en Vivo</title>
+
+  <!-- Leaflet CSS desde CDNJS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; height: 100vh; width: 100vw; overflow: hidden; background: #0f172a; }
+    
+    header {
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      height: 50px;
+    }
+    
+    .status {
+      font-size: 0.85rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #334155;
+      color: #cbd5e1;
+    }
+    .status.active { background: #064e3b; color: #34d399; font-weight: bold; }
+    .status.error { background: #7f1d1d; color: #fca5a5; }
+
+    #controls {
+      background: #f8fafc;
+      padding: 8px 16px;
+      display: flex;
+      gap: 10px;
+      height: 50px;
+      align-items: center;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { background: #1d4ed8; }
+
+    #map { 
+      flex: 1;
+      width: 100%;
+      min-height: 300px;
+      background: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h3>TuRuta Viva (MVP)</h3>
+    <div id="connection-status" class="status">Cargando dependencias...</div>
+  </header>
+
+  <div id="controls">
+    <button onclick="simularTransmisionBus()">Simular Avance de Bus</button>
+    <button onclick="centrarEnBus()" style="background:#475569;">Centrar en Bus</button>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- Scripts con CDNJS y unpkg con fallback -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+
+  <script>
+    const statusLabel = document.getElementById('connection-status');
+
+    // 1. Verificación de librerías
+    if (typeof L === 'undefined') {
+      statusLabel.innerText = "Error: No cargó Leaflet (revisa conexión)";
+      statusLabel.className = "status error";
+      throw new Error("Leaflet no cargado");
+    }
+
+    if (typeof supabase === 'undefined') {
+      statusLabel.innerText = "Error: No cargó Supabase SDK";
+      statusLabel.className = "status error";
+      throw new Error("Supabase SDK no cargado");
+    }
+
+    // 2. Inicializar Mapa inmediatamente
+    const map = L.map('map').setView([-12.0671, -77.0428], 14);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    // Paraderos
+    L.circleMarker([-12.0671, -77.0428], { color: '#dc2626', radius: 8, fillOpacity: 0.8 })
+      .addTo(map).bindPopup("<b>Paradero Alfonso Ugarte</b>");
+
+    L.circleMarker([-12.0850, -77.0501], { color: '#dc2626', radius: 8, fillOpacity: 0.8 })
+      .addTo(map).bindPopup("<b>Paradero Brasil Cdra 10</b>");
+
+    setTimeout(() => { map.invalidateSize(); }, 200);
+
+    // 3. Conexión Supabase
+    const SUPABASE_URL = 'https://byenijtvafagrjfiqiyt.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ5ZW5panR2YWZhZ3JqZmlxaXl0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1MTM5MDcsImV4cCI6MjEwNTA4OTkwN30._ckknv6fsVCFVgkQgK07yCIlMielo2WuUkpnoAcikZ4';
+
+    const clienteSupabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let busMarker = null;
+    let ultimaPosicion = [-12.0671, -77.0428];
+
+    // Escuchar cambios Realtime
+    clienteSupabase
+      .channel('canal-telemetria')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'telemetria_bruta' },
+        (payload) => {
+          statusLabel.innerText = `Dato recibido: ${new Date().toLocaleTimeString()}`;
+          statusLabel.className = 'status active';
+        }
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          statusLabel.innerText = 'En vivo (WebSocket Conectado)';
+          statusLabel.className = 'status active';
+        } else {
+          statusLabel.innerText = 'Estado: ' + status;
+        }
+      });
+
+    function actualizarPosicionBus(lat, lng, velocidad) {
+      ultimaPosicion = [lat, lng];
+      if (!busMarker) {
+        busMarker = L.marker([lat, lng]).addTo(map);
+      } else {
+        busMarker.setLatLng([lat, lng]);
+      }
+      busMarker.bindPopup(`<b>Bus La 50 (EO-20)</b><br>Velocidad: ${velocidad} km/h`).openPopup();
+    }
+
+    function centrarEnBus() {
+      map.setView(ultimaPosicion, 15);
+    }
+
+    // Ruta simulada
+    let pasoSimulacion = 0;
+    const rutaSimulada = [
+      { lat: -12.0463, lng: -77.0365 },
+      { lat: -12.0550, lng: -77.0395 },
+      { lat: -12.0671, lng: -77.0428 },
+      { lat: -12.0760, lng: -77.0460 },
+      { lat: -12.0850, lng: -77.0501 }
+    ];
+
+    async function simularTransmisionBus() {
+      const punto = rutaSimulada[pasoSimulacion % rutaSimulada.length];
+      pasoSimulacion++;
+      const velocidad = (Math.random() * (32 - 18) + 18).toFixed(1);
+
+      actualizarPosicionBus(punto.lat, punto.lng, velocidad);
+
+      const { error } = await clienteSupabase.from('telemetria_bruta').insert([
+        {
+          viaje_id: 'f0eebc99-9c0b-4ef8-bb6d-6bb9bd380a77',
+          dispositivo_anonimo_id: '00000000-0000-0000-0000-000000000001',
+          geom: `POINT(${punto.lng} ${punto.lat})`,
+          velocidad_kmh: parseFloat(velocidad)
+        }
+      ]);
+
+      if (error) {
+        alert("Error de BD: " + error.message);
+      }
+    }
+  </script>
+</body>
+</html>

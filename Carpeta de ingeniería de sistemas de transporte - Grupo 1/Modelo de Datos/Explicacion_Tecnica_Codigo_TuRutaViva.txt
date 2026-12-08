@@ -1,0 +1,127 @@
+================================================================================
+PROYECTO: TURUTA VIVA (MVP) - TELEMETRÍA COLABORATIVA
+DOCUMENTO: EXPLICACIÓN TÉCNICA Y PASO A PASO DEL CÓDIGO FUENTE (INDEX.HTML)
+================================================================================
+
+1. DESCRIPCIÓN GENERAL DEL ARCHIVO
+--------------------------------------------------------------------------------
+El archivo "index.html" representa el cliente frontend (aplicación web ligera / PWA)
+del sistema TuRuta Viva. Integra en un solo componente:
+- Presentación visual y maquetación de mapa geoespacial.
+- Conexión e integración en tiempo real (WebSockets) con la base de datos Supabase.
+- Simulación y persistencia de telemetría geoespacial bajo el estándar PostGIS.
+
+
+2. ANÁLISIS DE DEPENDENCIAS EXTERNAS (CABECERA Y SCRIPTS)
+--------------------------------------------------------------------------------
+A) Estilos y Motor de Mapas (Leaflet CSS y JS):
+   - Se importa Leaflet 1.9.4 desde CDNJS (Content Delivery Network).
+   - Justificación: Es una biblioteca ligera de código abierto que permite renderizar 
+     mapas interactivos sobre capas abiertas de OpenStreetMap, evitando costos 
+     de licenciamiento o tarifas por uso de Google Maps API.
+
+B) SDK de Supabase (JavaScript Client):
+   - Se incluye el cliente oficial UMD de Supabase vía CDN.
+   - Justificación: Proporciona la interfaz de comunicación directa mediante API 
+     REST y el motor de WebSockets (Realtime) con el motor PostgreSQL sin requerir 
+     un servidor intermedio manual.
+
+
+3. ESTRUCTURA VISUAL Y ESTILOS CSS
+--------------------------------------------------------------------------------
+- Maquetación Responsiva: Se utiliza Flexbox vertical ('display: flex; flex-direction: column') 
+  ocupando el 100% del alto de la ventana gráfica ('100vh') y ancho total ('100vw').
+- Barra de Estado (#connection-status):
+  * Diseñada como un indicador dinámico visual.
+  * Cambia de color a verde (.active) cuando el canal WebSocket confirma la suscripción, 
+    o a rojo (.error) en caso de fallos de red o de autenticación.
+- Contenedor del Mapa (#map):
+  * Tiene asignado 'flex: 1' y altura calculada para evitar el colapso visual a 0px.
+  * Define un color de fondo neutro (#e2e8f0) para evitar parpadeos mientras descargan 
+    las teselas de OpenStreetMap.
+
+
+4. COMPONENTES Y LÓGICA DE JAVASCRIPT (PASO A PASO)
+--------------------------------------------------------------------------------
+
+A) Validación Preventiva de Dependencias:
+   - Se evalúa 'typeof L' y 'typeof supabase'.
+   - Objetivo: Si la red del usuario bloquea los servidores CDN, el script detiene la 
+     ejecución de inmediato y muestra un mensaje de advertencia visual en pantalla en 
+     lugar de fallar de manera silenciosa en la consola.
+
+B) Inicialización Cartográfica:
+   - 'L.map("map").setView([-12.0671, -77.0428], 14)':
+     Centra la cámara del mapa en coordenadas del Cercado de Lima (Av. Alfonso Ugarte / 
+     Av. Brasil) con un nivel de zoom urbano adecuado (14).
+   - 'L.tileLayer(...)':
+     Carga las imágenes cartográficas públicas de OpenStreetMap.
+   - 'L.circleMarker(...)':
+     Dibuja los paraderos oficiales autorizados ("Paradero Alfonso Ugarte" y 
+     "Paradero Brasil Cdra 10") con radio fijo en píxeles y color distintivo (#dc2626) 
+     para identificarlos claramente frente al movimiento de los buses.
+   - 'setTimeout(() => { map.invalidateSize(); }, 200)':
+     Fuerza a Leaflet a recalcular las dimensiones reales del contenedor en el navegador, 
+     garantizando que el mapa se pinte sin cuadros grises o desalineaciones.
+
+C) Conexión e Integración con Supabase:
+   - Se instancia el cliente mediante 'supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)'.
+   - Parámetros utilizados:
+     * SUPABASE_URL: Dominio base seguro HTTPS de la base de datos en la nube.
+     * SUPABASE_ANON_KEY: Token JWT firmado para el rol público 'anon', protegido 
+       en la base de datos por políticas de seguridad RLS (Row Level Security).
+
+D) Motor de Escucha en Tiempo Real (WebSockets):
+   - 'supabase.channel("canal-telemetria").on(...)':
+     Se suscribe a los eventos 'INSERT' que ocurren en la tabla 'telemetria_bruta'.
+   - Flujo de eventos:
+     1. Cualquier nodo emisor (pasajero a bordo o chofer) inserta una nueva coordenada.
+     2. El motor Realtime de Supabase transmite el registro a todos los clientes suscritos.
+     3. La interfaz web captura el paquete recibido y actualiza la estampa de tiempo 
+        en la barra superior informando: "Dato recibido: [Hora:Minuto:Segundo]".
+
+E) Función de Actualización de Marcador ('actualizarPosicionBus'):
+   - Parámetros: Latitud, Longitud, Velocidad.
+   - Lógica:
+     * Si el marcador del bus ('busMarker') aún no existe en el mapa, se crea con 'L.marker'.
+     * Si ya existe, ejecuta 'busMarker.setLatLng(...)', logrando que el vehículo se desplace 
+       suavemente sin recargar ni redibujar todo el mapa.
+     * Actualiza el contenido de la ventana emergente ('bindPopup') reflejando la velocidad 
+       instantánea calculada en kilómetros por hora.
+
+F) Algoritmo de Simulación y Persistencia ('simularTransmisionBus'):
+   - Diseñado para pruebas funcionales y validación del modelo de datos:
+     1. Recorre cíclicamente un arreglo con 5 coordenadas reales a lo largo del corredor 
+        vial Alfonso Ugarte -> Av. Brasil.
+     2. Genera una velocidad aleatoria realista entre 18 km/h y 32 km/h para simular el tráfico.
+     3. Refresca la vista local de forma instantánea para dar respuesta de baja latencia al usuario.
+     4. Construye la sentencia de inserción hacia la tabla 'telemetria_bruta':
+        * 'viaje_id': Enlaza la coordenada con la sesión activa del bus ('viaje_activo').
+        * 'dispositivo_anonimo_id': UUID transitorio que preserva la privacidad del pasajero.
+        * 'geom': Construye la geometría espacial en formato WKT ('POINT(lng lat)') que 
+          PostGIS interpreta y almacena en coordenadas geodésicas (SRID 4326).
+        * 'velocidad_kmh': Persiste la velocidad registrada.
+
+
+5. RESUMEN DE FLUJO DE DATOS (END-TO-END)
+--------------------------------------------------------------------------------
+[Clic en "Simular Avance"]
+          │
+          ▼
+[Generación de Coordenada GPS + WKT Point]
+          │
+          ▼
+[Petición INSERT HTTP/REST hacia Supabase]
+          │
+          ▼
+[PostGIS valida e inserta en la tabla 'telemetria_bruta' con índices GIST]
+          │
+          ▼
+[Supabase Realtime detecta la inserción y emite mensaje vía WebSocket]
+          │
+          ▼
+[Evento 'postgres_changes' recibido en el navegador]
+          │
+          ▼
+[La interfaz web actualiza el marcador del bus y refresca el estado en pantalla]
+================================================================================
