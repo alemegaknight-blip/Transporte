@@ -270,12 +270,12 @@ function renderDecideResults(result, tabApi) {
       return `
         <tr>
           <th scope="row">${escapeHtml(a.codigo)}</th>
-          <td>${escapeHtml(a.salida)}</td>
-          <td><strong>${escapeHtml(a.llegadaEstimada)}</strong></td>
-          <td>${a.duracionEstimadaMin} min</td>
-          <td>${costText}</td>
-          <td>${a.caminataM.toLocaleString('es-PE')} m</td>
-          <td><span class="badge ${badgeClass}">${icon} ${escapeHtml(a.primaryStatus)}</span></td>
+          <td data-label="Salida">${escapeHtml(a.salida)}</td>
+          <td data-label="Llegada"><strong>${escapeHtml(a.llegadaEstimada)}</strong></td>
+          <td data-label="Duración">${a.duracionEstimadaMin} min</td>
+          <td data-label="Costo">${costText}</td>
+          <td data-label="Caminata">${a.caminataM.toLocaleString('es-PE')} m</td>
+          <td data-label="Resultado"><span class="badge ${badgeClass}">${icon} ${escapeHtml(a.primaryStatus)}</span></td>
         </tr>
       `;
     })
@@ -375,9 +375,9 @@ function renderDecideResults(result, tabApi) {
       ${externalBanner}
       ${recBanner}
 
-      <div class="table-wrap" style="margin-block-end:1rem;">
-        <table>
-          <caption>Resumen comparativo de horarios, costos y evaluación (datos de piloto simulados)</caption>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="compare-table-caption" style="margin-block-end:1rem;">
+        <table class="responsive-table">
+          <caption id="compare-table-caption">Resumen comparativo de horarios, costos y evaluación (datos de piloto simulados)</caption>
           <thead>
             <tr>
               <th scope="col">Opción</th>
@@ -870,9 +870,9 @@ function renderRegistryAndEvaluation() {
   }
 
   tableContainer.innerHTML = `
-    <div class="table-wrap">
-      <table>
-        <caption>Observaciones voluntarias almacenadas localmente (${records.length})</caption>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="registry-table-caption">
+      <table class="responsive-table">
+        <caption id="registry-table-caption">Observaciones voluntarias almacenadas localmente (${records.length})</caption>
         <thead>
           <tr>
             <th scope="col">Seudónimo</th>
@@ -888,12 +888,12 @@ function renderRegistryAndEvaluation() {
             .map(
               (r) => `
             <tr>
-              <td><code>${escapeHtml(r.pseudonymCode)}</code></td>
-              <td>${escapeHtml(r.origin)} → ${escapeHtml(r.destination)}<br><small class="hint">${escapeHtml(r.alternativeName)}</small></td>
-              <td>${escapeHtml(r.realDeparture)} → ${escapeHtml(r.realArrival)}</td>
-              <td><strong>${r.realDurationMin} min</strong></td>
-              <td><code style="font-size:0.75rem;">${escapeHtml(r.idempotencyKey)}</code></td>
-              <td><button type="button" class="btn btn-secondary btn-sm" data-remove-rec="${escapeHtml(r.id)}">Retirar</button></td>
+              <th scope="row"><code>${escapeHtml(r.pseudonymCode)}</code></th>
+              <td data-label="Trayecto">${escapeHtml(r.origin)} → ${escapeHtml(r.destination)}<br><small class="hint">${escapeHtml(r.alternativeName)}</small></td>
+              <td data-label="Horario">${escapeHtml(r.realDeparture)} → ${escapeHtml(r.realArrival)}</td>
+              <td data-label="Duración"><strong>${r.realDurationMin} min</strong></td>
+              <td data-label="Idempotencia"><code style="font-size:0.75rem;">${escapeHtml(r.idempotencyKey)}</code></td>
+              <td data-label="Acción"><button type="button" class="btn btn-secondary btn-sm" data-remove-rec="${escapeHtml(r.id)}">Retirar</button></td>
             </tr>
           `
             )

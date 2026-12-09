@@ -261,6 +261,15 @@ export class TuRutaLiveController {
     this._initSupabaseRealtime();
     this.loadCorridor(this.corridorId);
     this.startAutoSimulation();
+
+    // Recalcular mapa automáticamente al rotar el celular o redimensionar la ventana
+    const mapEl = document.getElementById(this.mapElementId);
+    if (mapEl && typeof ResizeObserver !== 'undefined') {
+      this._resizeObserver = new ResizeObserver(() => {
+        this.invalidateSize();
+      });
+      this._resizeObserver.observe(mapEl);
+    }
     setTimeout(() => this.invalidateSize(), 250);
     return true;
   }
